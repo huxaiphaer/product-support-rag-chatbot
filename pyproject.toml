@@ -1,0 +1,34 @@
+[project]
+name = "product-support-rag-chatbot"
+version = "0.1.0"
+description = "RAG chatbot answering product questions from FAQ + docs (LangGraph + pgvector + OpenRouter)"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    # Orchestration
+    "langgraph>=0.2",
+    "langchain-core>=0.3",
+    "langchain-openai>=0.2",        # OpenRouter via OpenAI-compatible base URL
+    "langchain-text-splitters>=0.3",
+    # Vector store: PostgreSQL + pgvector
+    "langchain-postgres>=0.0.12",
+    "psycopg[binary]>=3.2",
+    "pgvector>=0.3",
+    # Ingestion (sitemap crawl + HTML main-content extraction)
+    "httpx>=0.27",
+    "trafilatura>=1.12",
+    # Config
+    "python-dotenv>=1.0",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8",
+]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+
+# No [build-system]: this is an application, not a library.
+# uv treats it as a non-packaged project and installs only the dependencies.

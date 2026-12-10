@@ -2,15 +2,17 @@ FROM python:3.11-slim
 
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
-    PIP_NO_CACHE_DIR=1
+    UV_PROJECT_ENVIRONMENT=/app/.venv \
+    PATH="/app/.venv/bin:$PATH"
 
 WORKDIR /app
 
-# Install uv (fast installer), then dependencies.
+# Install uv (fast resolver/installer).
 RUN pip install --no-cache-dir uv
 
-COPY requirements.txt ./
-RUN uv pip install --system -r requirements.txt
+# Install dependencies from the lockfile first (better layer caching).
+COPY pyproject.toml uv.lock ./
+RUN uv sync --frozen
 
 # App code.
 COPY . .

@@ -85,7 +85,14 @@ This starts Postgres 16 with the `pgvector` extension enabled (see
 ### 3. Build the index (crawl + embed into pgvector)
 
 ```bash
+# Preview how many pages/chunks and the estimated embedding cost (no API spend):
+docker compose run --rm app python -m rag.ingest --dry-run
+
+# Build the full index:
 docker compose run --rm app python -m rag.ingest
+
+# Cheaper dev subset (e.g. 40 pages, English only):
+docker compose run --rm app python -m rag.ingest --limit 40 --lang en
 ```
 
 ### 4. Ask questions (interactive REPL)
@@ -117,12 +124,14 @@ docker compose down -v       # also delete the database volume
 
 ## Local (non-Docker) alternative
 
+Dependencies are managed with [uv](https://docs.astral.sh/uv/).
+
 ```bash
-python -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt
+uv sync                  # create .venv and install from uv.lock
 cp .env.example .env     # set OPENROUTER_API_KEY and a DATABASE_URL to your Postgres+pgvector
-python -m rag.ingest
-pytest
+uv run python -m rag.ingest --dry-run   # preview pages/chunks + embedding cost (no spend)
+uv run python -m rag.ingest             # build the index
+uv run pytest -q
 ```
 
 ## Status
