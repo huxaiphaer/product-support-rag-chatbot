@@ -1,0 +1,15 @@
+.git
+.gitignore
+.venv
+venv
+__pycache__
+*.pyc
+.env
+.env.*
+!.env.example
+rag/index/
+.pytest_cache
+.ruff_cache
+.mypy_cache
+.DS_Store
+README.md

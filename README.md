@@ -1,8 +1,7 @@
-# Lime Connect Product Chatbot
+# Product Support RAG Chatbot
 
-A retrieval-augmented (RAG) chatbot that answers visitor questions about
-**Lime Connect** using its published FAQ (`faq.lime-connect.com`) and
-documentation (`docs.lime-connect.com`).
+A retrieval-augmented (RAG) chatbot that answers visitor questions about a
+product using its published FAQ and documentation sites.
 
 The deliverable is a single function:
 
@@ -58,16 +57,75 @@ rag/
 tests/              # examples.md eval + retrieval unit tests
 ```
 
-## Setup (planned)
+## Setup & run with Docker
+
+Everything runs in containers — a PostgreSQL + `pgvector` database and the app
+image. You only need Docker installed.
+
+### 1. Configure secrets
 
 ```bash
-uv sync
-cp .env.example .env     # add OPENROUTER_API_KEY, DATABASE_URL (pgvector)
-# bring up Postgres+pgvector, then build the index:
+cp .env.example .env
+# edit .env and set OPENROUTER_API_KEY=...   (DATABASE_URL is handled by compose)
+```
+
+`docker compose` automatically reads `.env` for the `OPENROUTER_API_KEY` (and
+optional `LANGSMITH_*`) values. `.env` is gitignored.
+
+### 2. Start the database
+
+```bash
+docker compose up -d db
+```
+
+This starts Postgres 16 with the `pgvector` extension enabled (see
+`docker/initdb/01-init.sql`). It listens on `localhost:5432`
+(user `raguser`, password `ragpass`, database `ragdb`).
+
+### 3. Build the index (crawl + embed into pgvector)
+
+```bash
+docker compose run --rm app python -m rag.ingest
+```
+
+### 4. Ask questions (interactive REPL)
+
+```bash
+docker compose run --rm app        # runs cli.py
+# then type a question and press Enter
+```
+
+Or call `answer()` directly:
+
+```bash
+docker compose run --rm app python -c \
+  "from chatbot import answer; print(answer('How big can chat file uploads be?'))"
+```
+
+### 5. Run the tests
+
+```bash
+docker compose run --rm app pytest -q
+```
+
+### Tear down
+
+```bash
+docker compose down          # stop containers (keeps the pgvector data volume)
+docker compose down -v       # also delete the database volume
+```
+
+## Local (non-Docker) alternative
+
+```bash
+python -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+cp .env.example .env     # set OPENROUTER_API_KEY and a DATABASE_URL to your Postgres+pgvector
 python -m rag.ingest
 pytest
 ```
 
 ## Status
 
-Scaffolding stage — architecture agreed, implementation in progress.
+Scaffolding stage — architecture agreed, Docker + pgvector set up,
+implementation of ingestion / retrieval / `answer()` in progress.
