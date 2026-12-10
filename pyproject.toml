@@ -24,6 +24,7 @@ dependencies = [
 [dependency-groups]
 dev = [
     "pytest>=8",
+    "langgraph-cli[inmem]>=0.2",   # `langgraph dev` local server + Studio
 ]
 
 [tool.pytest.ini_options]
