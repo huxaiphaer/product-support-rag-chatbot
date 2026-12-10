@@ -71,5 +71,7 @@ def get_settings() -> Settings:
         max_output_tokens=int(os.environ.get("MAX_OUTPUT_TOKENS", "600")),
         max_question_chars=int(os.environ.get("MAX_QUESTION_CHARS", "1000")),
         chunk_size=int(os.environ.get("CHUNK_SIZE", "1200")),
-        chunk_overlap=int(os.environ.get("CHUNK_OVERLAP", "150")),
+        # Generous overlap keeps a lead-in sentence together with the URL/value
+        # it introduces, so facts aren't split across chunk boundaries.
+        chunk_overlap=int(os.environ.get("CHUNK_OVERLAP", "300")),
     )
