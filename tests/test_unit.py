@@ -9,8 +9,13 @@ from rag.guardrails import InvalidQuestion, validate_question
 
 
 def test_lang_from_url():
+    # Root paths are English.
     assert lang_from_url("https://docs.lime-connect.com/features/channels") == "en"
+    assert lang_from_url("https://docs.lime-connect.com") == "en"
+    # Known language prefixes are detected, not mislabelled as English.
     assert lang_from_url("https://docs.lime-connect.com/de/features/channels") == "de"
+    assert lang_from_url("https://docs.lime-connect.com/fr/configuration/team") == "fr"
+    assert lang_from_url("https://docs.lime-connect.com/es/setup") == "es"
     assert lang_from_url("https://faq.lime-connect.com/de") == "de"
 
 

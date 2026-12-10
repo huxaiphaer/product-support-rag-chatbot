@@ -57,11 +57,18 @@ def fetch_sitemap_urls(sitemap_url: str, client: httpx.Client) -> list[str]:
     return re.findall(r"<loc>\s*([^<\s]+)\s*</loc>", resp.text)
 
 
+# Languages we index. The task's content/examples are English + German; other
+# locales (fr/es/it/nl/pt) are deliberately excluded to avoid duplicate,
+# cross-language chunks competing in retrieval.
+INDEX_LANGS = {"en", "de"}
+
+
 def collect_urls(sites: list[str], lang: str, limit: int | None, client: httpx.Client) -> list[str]:
+    wanted = INDEX_LANGS if lang == "all" else {lang}
     urls: list[str] = []
     for site in sites:
         for url in fetch_sitemap_urls(SITEMAPS[site], client):
-            if lang != "all" and lang_from_url(url) != lang:
+            if lang_from_url(url) not in wanted:
                 continue
             urls.append(url)
     seen, ordered = set(), []
@@ -146,6 +153,8 @@ def _parse_args(argv: list[str] | None) -> argparse.Namespace:
                         help="Embedding price USD/1M tokens (for --dry-run estimate).")
     parser.add_argument("--dry-run", action="store_true",
                         help="Count pages/chunks and estimate cost; no API/DB calls.")
+    parser.add_argument("--reset", action="store_true",
+                        help="Clear the existing collection before indexing (removes stale rows).")
     parser.add_argument("--verbose", action="store_true", help="DEBUG logging.")
     return parser.parse_args(argv)
 
@@ -203,7 +212,14 @@ def main(argv: list[str] | None = None) -> int:
 
     from rag.clients import get_vectorstore
 
-    store = get_vectorstore()
+    if args.reset:
+        try:
+            get_vectorstore().delete_collection()
+            logger.info("Reset: cleared existing collection '%s'.", settings.collection)
+        except Exception:
+            logger.warning("Reset requested but clearing the collection failed; continuing.")
+
+    store = get_vectorstore()  # recreates the collection if it was reset
     logger.info("Embedding + upserting %d chunks into pgvector...", len(all_docs))
     for start in range(0, len(all_docs), args.batch):
         batch_docs = all_docs[start:start + args.batch]

@@ -10,11 +10,20 @@ import hashlib
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 
 
+# The sites publish these language prefixes; English lives at the root (no
+# prefix). Anything else as a first path segment is page content, not a language.
+LANGUAGE_PREFIXES = {"de", "fr", "es", "it", "nl", "pt", "en"}
+
+
 def lang_from_url(url: str) -> str:
-    """English lives at the root; German is mirrored under /de/."""
+    """Return the language code from the first path segment, defaulting to 'en'.
+
+    e.g. /de/... -> 'de', /fr/... -> 'fr', /features/... -> 'en' (root English).
+    """
     path = url.split("://", 1)[-1]
     path = path[path.find("/"):] if "/" in path else "/"
-    return "de" if path.startswith("/de/") or path.rstrip("/").endswith("/de") else "en"
+    first = path.strip("/").split("/", 1)[0] if path.strip("/") else ""
+    return first if first in LANGUAGE_PREFIXES else "en"
 
 
 def chunk_id(url: str, index: int) -> str:
