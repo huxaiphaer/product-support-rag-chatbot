@@ -79,8 +79,9 @@ docker compose up -d db
 ```
 
 This starts Postgres 16 with the `pgvector` extension enabled (see
-`docker/initdb/01-init.sql`). It listens on `localhost:5432`
-(user `raguser`, password `ragpass`, database `ragdb`).
+`docker/initdb/01-init.sql`). It listens on `localhost:5433`
+(user `raguser`, password `ragpass`, database `ragdb`). Host port 5433 is
+used to avoid clashing with any local Postgres on 5432.
 
 ### 3. Build the index (crawl + embed into pgvector)
 
