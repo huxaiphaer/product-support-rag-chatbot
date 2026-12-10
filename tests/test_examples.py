@@ -17,6 +17,9 @@ import re
 from pathlib import Path
 
 import pytest
+from dotenv import load_dotenv
+
+load_dotenv()  # so the gate below sees OPENROUTER_API_KEY from .env
 
 RUN_EVAL = os.environ.get("RUN_EVAL") == "1" and bool(os.environ.get("OPENROUTER_API_KEY"))
 pytestmark = pytest.mark.skipif(not RUN_EVAL, reason="set RUN_EVAL=1 and OPENROUTER_API_KEY to run")
