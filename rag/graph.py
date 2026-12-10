@@ -10,6 +10,7 @@ Guardrails applied here:
 """
 from __future__ import annotations
 
+import logging
 from functools import lru_cache
 from pathlib import Path
 from typing import TypedDict
@@ -21,6 +22,8 @@ from rag.clients import get_llm
 from rag.config import get_settings
 from rag.guardrails import NO_ANSWER
 from rag.retrieve import Passage, build_context, retrieve
+
+logger = logging.getLogger(__name__)
 
 _INSTRUCTIONS_PATH = Path(__file__).resolve().parent.parent / "instructions.md"
 
@@ -44,6 +47,7 @@ def _generate_node(state: State) -> State:
     passages = state.get("passages") or []
     if not passages:
         # Grounding guardrail: refuse rather than fabricate. No LLM call.
+        logger.info("no grounded passages; returning safe fallback without calling the LLM")
         return {"answer": NO_ANSWER}
 
     s = get_settings()
