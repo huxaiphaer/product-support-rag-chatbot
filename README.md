@@ -23,7 +23,7 @@ bot answers in the question's language.
 ```
 crawl FAQ + docs  ->  clean + chunk  ->  embed  ->  pgvector
                                                        |
-question  ->  embed + BM25 (hybrid retrieve)  ->  rerank  ->  LLM answer (grounded)
+question  ->  embed  ->  vector retrieve (threshold)  ->  LLM answer (grounded)
 ```
 
 ## Stack
@@ -31,30 +31,34 @@ question  ->  embed + BM25 (hybrid retrieve)  ->  rerank  ->  LLM answer (ground
 | Concern            | Choice                                                        |
 | ------------------ | ------------------------------------------------------------- |
 | Orchestration      | **LangGraph** (retrieve -> generate graph)                    |
-| Agent scaffold     | **managed-deepagents (`mda`)** — `instructions.md` + `skills/`|
 | Vector database    | **PostgreSQL + pgvector** (via `langchain-postgres` PGVector) |
-| Embeddings         | Multilingual (EN/DE) embedding model                          |
-| Retrieval          | Hybrid: vector + BM25, optional cross-encoder rerank          |
-| LLM                | via **OpenRouter** (model tiering for price/latency)          |
-| Tracing / deploy   | **LangSmith** (tracing + evals; `mda deploy`)                 |
-| Tests              | `pytest` over `examples.md` + retrieval unit tests            |
+| Embeddings         | **`openai/text-embedding-3-small`** via OpenRouter (EN + DE)  |
+| Retrieval          | Vector similarity with a relevance-threshold guardrail        |
+| LLM                | **`openai/gpt-4o-mini`** via **OpenRouter** (configurable)    |
+| Observability      | **LangSmith** tracing + Studio (local LangGraph server)       |
+| Tests              | `pytest`: unit tests + a gated `examples.md` eval harness     |
 
 `chatbot.py::answer()` invokes the compiled LangGraph graph **in-process** (this
-is the graded entrypoint). `agent.py` exposes the same graph for `mda dev` /
-`mda deploy` to LangSmith — deployment is for demonstration, not required to run
-the bot.
+is the graded entrypoint). `agent.py` exposes the same graph for the LangGraph
+server (`langgraph dev` / LangSmith) — serving it that way is for demonstration,
+not required to run the bot.
 
-## Layout (planned)
+## Layout
 
 ```
 chatbot.py          # answer() -> graph.invoke  (graded entrypoint)
-agent.py            # same graph exposed for mda dev / deploy
+agent.py            # same graph exposed for the LangGraph server
+langgraph.json      # LangGraph server / deployment config
 instructions.md     # grounding + language rules (system prompt)
-skills/             # retrieval skill(s)
+cli.py              # interactive REPL
 rag/
-  ingest.py         # crawl + chunk + embed -> pgvector (offline)
-  retrieve.py       # hybrid retrieval
-tests/              # examples.md eval + retrieval unit tests
+  config.py         # settings (models, thresholds, chunking)
+  clients.py        # embeddings / LLM / vector store factories
+  ingest.py         # sitemap crawl + chunk + embed -> pgvector (offline)
+  retrieve.py       # vector retrieval + context assembly
+  graph.py          # LangGraph retrieve -> generate pipeline
+  guardrails.py     # input validation + grounded-refusal fallback
+tests/              # unit tests + examples.md eval harness
 ```
 
 ## Setup & run with Docker
@@ -135,7 +139,33 @@ uv run python -m rag.ingest             # build the index
 uv run pytest -q
 ```
 
+## Deployment & observability (LangSmith)
+
+This project is wired for **LangSmith** and the **LangGraph server**:
+
+- **Tracing / observability:** with `LANGSMITH_TRACING=true` and a
+  `LANGSMITH_API_KEY` in `.env`, every `answer()` run is traced in LangSmith —
+  you can inspect the `retrieve -> generate` steps, the retrieved passages and
+  their scores, tokens, and latency.
+- **Served on the LangGraph server:** `agent.py` exposes the graph and
+  `langgraph.json` registers it, so the app runs on the LangGraph runtime and is
+  inspectable in **LangSmith Studio**:
+
+  ```bash
+  uv run langgraph dev           # starts the server + Studio on http://127.0.0.1:2024
+  ```
+
+  Studio then lets you run the graph visually and watch each node execute.
+- **Cloud deployment:** the repo is deployment-ready for LangSmith's managed
+  Agent Server (same `langgraph.json`). It is **not** currently hosted there (the
+  managed Agent Server is a paid Plus feature); the app runs on the local
+  LangGraph server, with LangSmith used for tracing and Studio. A managed deploy
+  would additionally require a cloud-reachable pgvector database.
+
 ## Status
 
-Scaffolding stage — architecture agreed, Docker + pgvector set up,
-implementation of ingestion / retrieval / `answer()` in progress.
+Working end-to-end: ingestion, retrieval, guardrails, and `answer()` are
+implemented; the index is built in pgvector (EN + DE); the graph runs on the
+LangGraph server with LangSmith tracing; unit tests and the `examples.md` eval
+pass. Possible next steps: hybrid (BM25 + vector) retrieval and neighbour-chunk
+expansion to raise exact-fact coverage.
